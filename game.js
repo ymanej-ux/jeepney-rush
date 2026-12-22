@@ -341,11 +341,33 @@ document.addEventListener('keydown', event => {
   }
 });
 
-// "pointerdown" covers both a finger tap and a mouse click
+// "pointer" events cover both a finger and a mouse
+const SWIPE_DISTANCE = 30;  // pixels a finger must slide to count as a swipe
+const touches = new Map();  // where each finger started
+
 canvas.addEventListener('pointerdown', event => {
+  touches.set(event.pointerId, event.clientX);
+  canvas.setPointerCapture(event.pointerId); // keep following it outside the game
+});
+
+// swipe: steer as soon as the finger has slid far enough, toward where it slid
+canvas.addEventListener('pointermove', event => {
+  if (!touches.has(event.pointerId)) return;
+  const moved = event.clientX - touches.get(event.pointerId);
+  if (Math.abs(moved) < SWIPE_DISTANCE) return;
+  touches.delete(event.pointerId); // one swipe, one lane
+  steer(moved < 0 ? -1 : 1);
+});
+
+// tap: the finger lifted without sliding, so use which half it touched
+canvas.addEventListener('pointerup', event => {
+  if (!touches.has(event.pointerId)) return;
+  touches.delete(event.pointerId);
   const area = canvas.getBoundingClientRect();
   steer(event.clientX < area.left + area.width / 2 ? -1 : 1);
 });
+
+canvas.addEventListener('pointercancel', event => touches.delete(event.pointerId));
 
 playButton.addEventListener('click', () => {
   if (canStart()) startGame();
